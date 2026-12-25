@@ -1,0 +1,1169 @@
+name: Build LookGuard APK & AAB
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Java JDK 17 o'rnatish
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Android SDK va Gradle muhitini tayyorlash
+        uses: android-actions/setup-android@v3
+
+      - name: LookGuard loyiha fayllarini yaratish
+        run: |
+          mkdir -p app/src/main/java/com/lookguard/shield
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/mipmap-anydpi-v26
+          mkdir -p app/src/main/res/mipmap-hdpi
+          mkdir -p gradle/wrapper
+
+          cat << 'EOF' > settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "LookGuard"
+          include(":app")
+          EOF
+
+          cat << 'EOF' > build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.5.0" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          EOF
+
+          cat << 'EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          kotlin.code.style=official
+          android.nonTransitiveRClass=true
+          EOF
+
+          cat << 'EOF' > gradle/wrapper/gradle-wrapper.properties
+          distributionBase=GRADLE_USER_HOME
+          distributionPath=wrapper/dists
+          distributionUrl=https\://services.gradle.org/distributions/gradle-8.7-bin.zip
+          zipStoreBase=GRADLE_USER_HOME
+          zipStorePath=wrapper/dists
+          EOF
+
+          cat << 'EOF' > gradlew
+          #!/usr/bin/env sh
+          set -e
+          APP_BASE_NAME=${0##*/}
+          APP_HOME=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+          exec gradle -p "$APP_HOME" "$@"
+          EOF
+          chmod +x gradlew
+
+          cat << 'EOF' > app/proguard-rules.pro
+          -keep class com.google.mlkit.** { *; }
+          EOF
+
+          cat << 'EOF' > app/build.gradle.kts
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.lookguard.shield"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.lookguard.shield"
+                  minSdk = 24
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0.0"
+              }
+
+              buildTypes {
+                  release {
+                      isMinifyEnabled = true
+                      proguardFiles(
+                          getDefaultProguardFile("proguard-android-optimize.txt"),
+                          "proguard-rules.pro"
+                      )
+                      signingConfig = signingConfigs.getByName("debug")
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+
+          dependencies {
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("androidx.appcompat:appcompat:1.7.0")
+              implementation("com.google.android.material:material:1.12.0")
+              implementation("androidx.lifecycle:lifecycle-service:2.8.3")
+
+              val cameraxVersion = "1.3.4"
+              implementation("androidx.camera:camera-core:$cameraxVersion")
+              implementation("androidx.camera:camera-camera2:$cameraxVersion")
+              implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
+
+              implementation("com.google.mlkit:face-detection:16.1.6")
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-feature android:name="android.hardware.camera" android:required="true" />
+              <uses-feature android:name="android.hardware.camera.front" android:required="true" />
+
+              <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+              <application
+                  android:allowBackup="false"
+                  android:icon="@mipmap/ic_launcher"
+                  android:label="@string/app_name"
+                  android:roundIcon="@mipmap/ic_launcher"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:screenOrientation="portrait">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <service
+                      android:name=".GuardService"
+                      android:enabled="true"
+                      android:exported="false"
+                      android:foregroundServiceType="camera" />
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">LookGuard</string>
+          </resources>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_launcher_background" />
+              <foreground android:drawable="@drawable/ic_launcher_foreground" />
+          </adaptive-icon>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/mipmap-hdpi/ic_launcher.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item android:drawable="@drawable/ic_launcher_background" />
+              <item android:drawable="@drawable/ic_launcher_foreground" />
+          </layer-list>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_launcher_background.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              xmlns:aapt="http://schemas.android.com/aapt"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path android:pathData="M0,0h108v108h-108z">
+                  <aapt:attr name="android:fillColor">
+                      <gradient
+                          android:startX="0"
+                          android:startY="0"
+                          android:endX="108"
+                          android:endY="108"
+                          android:type="linear">
+                          <item android:offset="0.0" android:color="#070D19" />
+                          <item android:offset="0.5" android:color="#0E1A33" />
+                          <item android:offset="1.0" android:color="#091326" />
+                      </gradient>
+                  </aapt:attr>
+              </path>
+              <path
+                  android:fillColor="#00000000"
+                  android:strokeColor="#1E3A5F"
+                  android:strokeWidth="1"
+                  android:pathData="M14,14h80v80h-80z" />
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_launcher_foreground.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              xmlns:aapt="http://schemas.android.com/aapt"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path
+                  android:fillColor="#1438BDF8"
+                  android:pathData="M54,54m-34,0a34,34 0,1 1,68 0a34,34 0,1 1,-68 0" />
+              <path
+                  android:strokeColor="#38BDF8"
+                  android:strokeWidth="2.6"
+                  android:pathData="M54,23 L78,33 V53 C78,68 67.5,80.5 54,85 C40.5,80.5 30,68 30,53 V33 Z">
+                  <aapt:attr name="android:fillColor">
+                      <gradient
+                          android:startX="30"
+                          android:startY="23"
+                          android:endX="78"
+                          android:endY="85"
+                          android:type="linear">
+                          <item android:offset="0.0" android:color="#1E3A5F" />
+                          <item android:offset="1.0" android:color="#0B162C" />
+                      </gradient>
+                  </aapt:attr>
+              </path>
+              <path
+                  android:fillColor="#00000000"
+                  android:strokeColor="#67E8F9"
+                  android:strokeWidth="1.0"
+                  android:pathData="M54,27.5 L73.5,35.8 V52.5 C73.5,65 65,75.5 54,79.5 C43,75.5 34.5,65 34.5,52.5 V35.8 Z" />
+              <path
+                  android:fillColor="#00000000"
+                  android:strokeColor="#38BDF8"
+                  android:strokeWidth="2.4"
+                  android:pathData="M47,47 V42 C47,38.1 50.1,35 54,35 C57.9,35 61,38.1 61,42 V47" />
+              <path
+                  android:fillColor="#091326"
+                  android:strokeColor="#67E8F9"
+                  android:strokeWidth="2.2"
+                  android:pathData="M37,54 C42,45.5 66,45.5 71,54 C66,62.5 42,62.5 37,54 Z" />
+              <path
+                  android:fillColor="#00000000"
+                  android:strokeColor="#38BDF8"
+                  android:strokeWidth="2.0"
+                  android:pathData="M54,54m-5.5,0a5.5,5.5 0,1 1,11 0a5.5,5.5 0,1 1,-11 0" />
+              <path
+                  android:fillColor="#22C55E"
+                  android:pathData="M54,54m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0" />
+              <path
+                  android:fillColor="#4422C55E"
+                  android:pathData="M54,54 L80,41 L82,54 Z" />
+              <path
+                  android:fillColor="#00000000"
+                  android:strokeColor="#4ADE80"
+                  android:strokeWidth="1.4"
+                  android:pathData="M54,54 L81,42" />
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/bg_cyber_screen.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item>
+                  <shape android:shape="rectangle">
+                      <gradient
+                          android:angle="270"
+                          android:startColor="#060B19"
+                          android:centerColor="#0B152C"
+                          android:endColor="#060A14"
+                          android:type="linear" />
+                  </shape>
+              </item>
+              <item>
+                  <shape android:shape="rectangle">
+                      <gradient
+                          android:centerX="0.5"
+                          android:centerY="0.24"
+                          android:gradientRadius="65%p"
+                          android:startColor="#2638BDF8"
+                          android:centerColor="#1022C55E"
+                          android:endColor="#00060B19"
+                          android:type="radial" />
+                  </shape>
+              </item>
+              <item>
+                  <vector
+                      android:width="360dp"
+                      android:height="800dp"
+                      android:viewportWidth="360"
+                      android:viewportHeight="800">
+                      <path
+                          android:strokeColor="#1038BDF8"
+                          android:strokeWidth="0.7"
+                          android:pathData="M0,120 H360 M0,240 H360 M0,360 H360 M0,480 H360 M0,600 H360 M0,720 H360 M60,0 V800 M120,0 V800 M180,0 V800 M240,0 V800 M300,0 V800" />
+                      <path
+                          android:fillColor="#00000000"
+                          android:strokeColor="#1A38BDF8"
+                          android:strokeWidth="1.2"
+                          android:pathData="M180,190m-110,0a110,110 0,1 1,220 0a110,110 0,1 1,-220 0" />
+                      <path
+                          android:fillColor="#00000000"
+                          android:strokeColor="#2222C55E"
+                          android:strokeWidth="1.0"
+                          android:pathData="M180,190m-78,0a78,78 0,1 1,156 0a78,78 0,1 1,-156 0" />
+                  </vector>
+              </item>
+          </layer-list>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/bg_glass_card.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android"
+              android:shape="rectangle">
+              <solid android:color="#CC0F1B33" />
+              <corners android:radius="18dp" />
+              <stroke
+                  android:width="1.2dp"
+                  android:color="#3338BDF8" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/bg_input_box.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android"
+              android:shape="rectangle">
+              <solid android:color="#99080F20" />
+              <corners android:radius="12dp" />
+              <stroke
+                  android:width="1dp"
+                  android:color="#2664748B" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/bg_status_pill.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android"
+              android:shape="rectangle">
+              <solid android:color="#D90D192E" />
+              <corners android:radius="12dp" />
+              <stroke
+                  android:width="1dp"
+                  android:color="#4038BDF8" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/btn_start_gradient.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <ripple xmlns:android="http://schemas.android.com/apk/res/android"
+              android:color="#40FFFFFF">
+              <item>
+                  <shape android:shape="rectangle">
+                      <gradient
+                          android:angle="0"
+                          android:startColor="#16A34A"
+                          android:centerColor="#22C55E"
+                          android:endColor="#15803D"
+                          android:type="linear" />
+                      <corners android:radius="16dp" />
+                      <stroke
+                          android:width="1.5dp"
+                          android:color="#86EFAC" />
+                  </shape>
+              </item>
+          </ripple>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/btn_stop_gradient.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <ripple xmlns:android="http://schemas.android.com/apk/res/android"
+              android:color="#40FFFFFF">
+              <item>
+                  <shape android:shape="rectangle">
+                      <gradient
+                          android:angle="0"
+                          android:startColor="#DC2626"
+                          android:centerColor="#EF4444"
+                          android:endColor="#B91C1C"
+                          android:type="linear" />
+                      <corners android:radius="16dp" />
+                      <stroke
+                          android:width="1.5dp"
+                          android:color="#FCA5A5" />
+                  </shape>
+              </item>
+          </ripple>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/btn_accent_outline.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <ripple xmlns:android="http://schemas.android.com/apk/res/android"
+              android:color="#3338BDF8">
+              <item>
+                  <shape android:shape="rectangle">
+                      <solid android:color="#1A38BDF8" />
+                      <corners android:radius="10dp" />
+                      <stroke
+                          android:width="1dp"
+                          android:color="#38BDF8" />
+                  </shape>
+              </item>
+          </ripple>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_hero_shield.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              xmlns:aapt="http://schemas.android.com/aapt"
+              android:width="160dp"
+              android:height="160dp"
+              android:viewportWidth="160"
+              android:viewportHeight="160">
+              <path
+                  android:fillColor="#00000000"
+                  android:strokeColor="#3338BDF8"
+                  android:strokeWidth="1.5"
+                  android:pathData="M80,80m-68,0a68,68 0,1 1,136 0a68,68 0,1 1,-136 0" />
+              <path
+                  android:fillColor="#00000000"
+                  android:strokeColor="#4D22C55E"
+                  android:strokeWidth="2"
+                  android:pathData="M80,12 A68,68 0 0,1 148,80" />
+              <path
+                  android:fillColor="#00000000"
+                  android:strokeColor="#4D38BDF8"
+                  android:strokeWidth="2"
+                  android:pathData="M80,148 A68,68 0 0,1 12,80" />
+              <path
+                  android:strokeColor="#2638BDF8"
+                  android:strokeWidth="1"
+                  android:pathData="M4,80 H156 M80,4 V156" />
+              <path
+                  android:strokeColor="#67E8F9"
+                  android:strokeWidth="3.2"
+                  android:pathData="M80,26 L122,43 V78 C122,105 104,126 80,134 C56,126 38,105 38,78 V43 Z">
+                  <aapt:attr name="android:fillColor">
+                      <gradient
+                          android:startX="38"
+                          android:startY="26"
+                          android:endX="122"
+                          android:endY="134"
+                          android:type="linear">
+                          <item android:offset="0.0" android:color="#234876" />
+                          <item android:offset="0.55" android:color="#122645" />
+                          <item android:offset="1.0" android:color="#0A1529" />
+                      </gradient>
+                  </aapt:attr>
+              </path>
+              <path
+                  android:fillColor="#00000000"
+                  android:strokeColor="#4D38BDF8"
+                  android:strokeWidth="1.2"
+                  android:pathData="M80,34 L114,48 V77 C114,99 99,117 80,124 C61,117 46,99 46,77 V48 Z" />
+              <path
+                  android:fillColor="#081122"
+                  android:strokeColor="#67E8F9"
+                  android:strokeWidth="2.8"
+                  android:pathData="M51,80 C60,65 100,65 109,80 C100,95 60,95 51,80 Z" />
+              <path
+                  android:fillColor="#00000000"
+                  android:strokeColor="#38BDF8"
+                  android:strokeWidth="2.5"
+                  android:pathData="M80,80m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0" />
+              <path
+                  android:fillColor="#22C55E"
+                  android:pathData="M80,80m-4.5,0a4.5,4.5 0,1 1,9 0a4.5,4.5 0,1 1,-9 0" />
+              <path
+                  android:fillColor="#3822C55E"
+                  android:pathData="M80,80 L124,57 L127,80 Z" />
+              <path
+                  android:strokeColor="#4ADE80"
+                  android:strokeWidth="2"
+                  android:pathData="M80,80 L125,58" />
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/lookguard/shield/MainActivity.kt
+          package com.lookguard.shield
+
+          import android.Manifest
+          import android.content.Context
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.graphics.Typeface
+          import android.net.Uri
+          import android.os.Build
+          import android.os.Bundle
+          import android.provider.Settings
+          import android.text.InputType
+          import android.util.TypedValue
+          import android.view.Gravity
+          import android.view.View
+          import android.widget.Button
+          import android.widget.EditText
+          import android.widget.ImageView
+          import android.widget.LinearLayout
+          import android.widget.ScrollView
+          import android.widget.SeekBar
+          import android.widget.TextView
+          import android.widget.Toast
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.appcompat.app.AppCompatActivity
+          import androidx.core.content.ContextCompat
+
+          class MainActivity : AppCompatActivity() {
+
+              private lateinit var statusBadgeText: TextView
+              private lateinit var statusDot: View
+              private lateinit var sensitivityValueText: TextView
+              private lateinit var sensitivityLabel: TextView
+              private lateinit var pinInput: EditText
+
+              private val cameraPermissionLauncher = registerForActivityResult(
+                  ActivityResultContracts.RequestPermission()
+              ) { granted ->
+                  if (granted) {
+                      checkOverlayAndStart()
+                  } else {
+                      Toast.makeText(this, "Kamera ruxsati berilmadi!", Toast.LENGTH_SHORT).show()
+                  }
+              }
+
+              private fun dp(value: Int): Int {
+                  return TypedValue.applyDimension(
+                      TypedValue.COMPLEX_UNIT_DIP,
+                      value.toFloat(),
+                      resources.displayMetrics
+                  ).toInt()
+              }
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+
+                  window.statusBarColor = 0xFF060B19.toInt()
+                  window.navigationBarColor = 0xFF060A14.toInt()
+
+                  val prefs = getSharedPreferences("lookguard_prefs", Context.MODE_PRIVATE)
+                  val savedPin = prefs.getString("pin_code", "1234") ?: "1234"
+                  val savedSensitivity = prefs.getInt("sensitivity_frames", 2)
+
+                  val rootScroll = ScrollView(this).apply {
+                      isFillViewport = true
+                      setBackgroundResource(R.drawable.bg_cyber_screen)
+                  }
+
+                  val container = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(dp(18), dp(20), dp(18), dp(24))
+                      gravity = Gravity.CENTER_HORIZONTAL
+                  }
+
+                  val headerRow = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      layoutParams = LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT,
+                          LinearLayout.LayoutParams.WRAP_CONTENT
+                      )
+                  }
+
+                  val miniIcon = ImageView(this).apply {
+                      setImageResource(R.drawable.ic_launcher_foreground)
+                      layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+                  }
+
+                  val titleCol = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(dp(10), 0, dp(8), 0)
+                      layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                  }
+
+                  val appTitle = TextView(this).apply {
+                      text = "LOOKGUARD\nSHIELD"
+                      textSize = 16f
+                      setTypeface(null, Typeface.BOLD)
+                      setTextColor(0xFFFFFFFF.toInt())
+                      setLineSpacing(0f, 1.05f)
+                  }
+                  titleCol.addView(appTitle)
+
+                  val statusPill = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      setBackgroundResource(R.drawable.bg_status_pill)
+                      setPadding(dp(12), dp(8), dp(12), dp(8))
+                  }
+
+                  statusBadgeText = TextView(this).apply {
+                      text = "STATUS:\nO'CHIRILGAN"
+                      textSize = 11f
+                      setTypeface(null, Typeface.BOLD)
+                      setTextColor(0xFFF87171.toInt())
+                  }
+
+                  statusDot = View(this).apply {
+                      layoutParams = LinearLayout.LayoutParams(dp(8), dp(8)).apply {
+                          leftMargin = dp(8)
+                      }
+                      setBackgroundColor(0xFFEF4444.toInt())
+                  }
+
+                  statusPill.addView(statusBadgeText)
+                  statusPill.addView(statusDot)
+
+                  headerRow.addView(miniIcon)
+                  headerRow.addView(titleCol)
+                  headerRow.addView(statusPill)
+                  container.addView(headerRow)
+
+                  val heroShield = ImageView(this).apply {
+                      setImageResource(R.drawable.ic_hero_shield)
+                      layoutParams = LinearLayout.LayoutParams(dp(150), dp(150)).apply {
+                          topMargin = dp(12)
+                          bottomMargin = dp(12)
+                      }
+                  }
+                  container.addView(heroShield)
+
+                  val monitorCard = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setBackgroundResource(R.drawable.bg_glass_card)
+                      setPadding(dp(16), dp(14), dp(16), dp(14))
+                      layoutParams = LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT,
+                          LinearLayout.LayoutParams.WRAP_CONTENT
+                      ).apply { bottomMargin = dp(12) }
+                  }
+
+                  val monitorHeader = TextView(this).apply {
+                      text = "Old kamera nazorati"
+                      textSize = 15f
+                      setTypeface(null, Typeface.BOLD)
+                      setTextColor(0xFFFFFFFF.toInt())
+                      setPadding(0, 0, 0, dp(10))
+                  }
+                  monitorCard.addView(monitorHeader)
+
+                  fun createInfoRow(label: String, valueView: TextView): LinearLayout {
+                      return LinearLayout(this).apply {
+                          orientation = LinearLayout.HORIZONTAL
+                          setPadding(0, dp(4), 0, dp(4))
+                          val lbl = TextView(this@MainActivity).apply {
+                              text = label
+                              textSize = 13f
+                              setTextColor(0xFF94A3B8.toInt())
+                              layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                          }
+                          addView(lbl)
+                          addView(valueView)
+                      }
+                  }
+
+                  val modeValue = TextView(this).apply {
+                      text = "Privacy Overlay + PIN"
+                      textSize = 13f
+                      setTypeface(null, Typeface.BOLD)
+                      setTextColor(0xFF38BDF8.toInt())
+                  }
+
+                  sensitivityValueText = TextView(this).apply {
+                      text = "$savedSensitivity kadr (~${savedSensitivity * 250} ms)"
+                      textSize = 13f
+                      setTypeface(null, Typeface.BOLD)
+                      setTextColor(0xFF4ADE80.toInt())
+                  }
+
+                  monitorCard.addView(createInfoRow("Himoya rejimi:", modeValue))
+                  monitorCard.addView(createInfoRow("Sezgirlik:", sensitivityValueText))
+                  container.addView(monitorCard)
+
+                  val settingsCard = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setBackgroundResource(R.drawable.bg_glass_card)
+                      setPadding(dp(16), dp(14), dp(16), dp(16))
+                      layoutParams = LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT,
+                          LinearLayout.LayoutParams.WRAP_CONTENT
+                      ).apply { bottomMargin = dp(16) }
+                  }
+
+                  val pinHeader = TextView(this).apply {
+                      text = "PIN Protection (4+ raqam)"
+                      textSize = 15f
+                      setTypeface(null, Typeface.BOLD)
+                      setTextColor(0xFFFFFFFF.toInt())
+                      setPadding(0, 0, 0, dp(8))
+                  }
+                  settingsCard.addView(pinHeader)
+
+                  val pinRow = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      setBackgroundResource(R.drawable.bg_input_box)
+                      setPadding(dp(12), dp(6), dp(8), dp(6))
+                  }
+
+                  val pinPrefix = TextView(this).apply {
+                      text = "PIN:"
+                      textSize = 14f
+                      setTextColor(0xFF94A3B8.toInt())
+                  }
+
+                  pinInput = EditText(this).apply {
+                      setText(savedPin)
+                      hint = "1234"
+                      inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                      setTextColor(0xFFFFFFFF.toInt())
+                      setHintTextColor(0xFF64748B.toInt())
+                      background = null
+                      textSize = 16f
+                      setPadding(dp(10), dp(6), dp(10), dp(6))
+                      layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                  }
+
+                  val savePinBtn = Button(this).apply {
+                      text = "SAQLASH"
+                      textSize = 12f
+                      setTypeface(null, Typeface.BOLD)
+                      setTextColor(0xFF38BDF8.toInt())
+                      setBackgroundResource(R.drawable.btn_accent_outline)
+                      setPadding(dp(14), dp(6), dp(14), dp(6))
+                      minHeight = 0
+                      minimumHeight = 0
+                      setOnClickListener {
+                          val newPin = pinInput.text.toString().trim()
+                          if (newPin.length >= 4) {
+                              prefs.edit().putString("pin_code", newPin).apply()
+                              Toast.makeText(this@MainActivity, "PIN-kod saqlandi!", Toast.LENGTH_SHORT).show()
+                          } else {
+                              Toast.makeText(this@MainActivity, "Kamida 4 ta raqam kiriting", Toast.LENGTH_SHORT).show()
+                          }
+                      }
+                  }
+
+                  pinRow.addView(pinPrefix)
+                  pinRow.addView(pinInput)
+                  pinRow.addView(savePinBtn)
+                  settingsCard.addView(pinRow)
+
+                  sensitivityLabel = TextView(this).apply {
+                      text = "Reaksiya tezligi: $savedSensitivity kadr (~${savedSensitivity * 250} ms)"
+                      textSize = 13f
+                      setTextColor(0xFFCBD5E1.toInt())
+                      setPadding(0, dp(14), 0, dp(6))
+                  }
+                  settingsCard.addView(sensitivityLabel)
+
+                  val sensitivitySeek = SeekBar(this).apply {
+                      max = 5
+                      progress = savedSensitivity
+                      setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                          override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                              val valFrames = if (progress < 1) 1 else progress
+                              val info = "$valFrames kadr (~${valFrames * 250} ms)"
+                              sensitivityLabel.text = "Reaksiya tezligi: $info"
+                              sensitivityValueText.text = info
+                              prefs.edit().putInt("sensitivity_frames", valFrames).apply()
+                          }
+                          override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                          override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+                      })
+                  }
+                  settingsCard.addView(sensitivitySeek)
+                  container.addView(settingsCard)
+
+                  val btnStart = Button(this).apply {
+                      text = "🛡  HIMOYANI YOQISH"
+                      textSize = 15f
+                      setTypeface(null, Typeface.BOLD)
+                      setTextColor(0xFFFFFFFF.toInt())
+                      setBackgroundResource(R.drawable.btn_start_gradient)
+                      layoutParams = LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT,
+                          dp(54)
+                      ).apply { bottomMargin = dp(12) }
+                      setOnClickListener { startGuardFlow() }
+                  }
+
+                  val btnStop = Button(this).apply {
+                      text = "✖  HIMOYANI O'CHIRISH"
+                      textSize = 15f
+                      setTypeface(null, Typeface.BOLD)
+                      setTextColor(0xFFFFFFFF.toInt())
+                      setBackgroundResource(R.drawable.btn_stop_gradient)
+                      layoutParams = LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT,
+                          dp(54)
+                      )
+                      setOnClickListener {
+                          stopService(Intent(this@MainActivity, GuardService::class.java))
+                          statusBadgeText.text = "STATUS:\nO'CHIRILGAN"
+                          statusBadgeText.setTextColor(0xFFF87171.toInt())
+                          statusDot.setBackgroundColor(0xFFEF4444.toInt())
+                      }
+                  }
+
+                  val footerNote = TextView(this).apply {
+                      text = "Fonda xavfsiz kuzatuv • Oflayn ML himoya"
+                      textSize = 12f
+                      setTextColor(0xFF64748B.toInt())
+                      gravity = Gravity.CENTER
+                      setPadding(0, dp(14), 0, 0)
+                  }
+
+                  container.addView(btnStart)
+                  container.addView(btnStop)
+                  container.addView(footerNote)
+
+                  rootScroll.addView(container)
+                  setContentView(rootScroll)
+              }
+
+              private fun startGuardFlow() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                          != PackageManager.PERMISSION_GRANTED
+                      ) {
+                          requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 101)
+                      }
+                  }
+
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+                      != PackageManager.PERMISSION_GRANTED
+                  ) {
+                      cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                  } else {
+                      checkOverlayAndStart()
+                  }
+              }
+
+              private fun checkOverlayAndStart() {
+                  if (!Settings.canDrawOverlays(this)) {
+                      Toast.makeText(
+                          this,
+                          "Boshqa ilovalar ustidan ko'rsatish ruxsatini yoqing",
+                          Toast.LENGTH_LONG
+                      ).show()
+                      val intent = Intent(
+                          Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                          Uri.parse("package:$packageName")
+                      )
+                      startActivity(intent)
+                      return
+                  }
+
+                  val serviceIntent = Intent(this, GuardService::class.java)
+                  ContextCompat.startForegroundService(this, serviceIntent)
+                  statusBadgeText.text = "STATUS:\nACTIVE"
+                  statusBadgeText.setTextColor(0xFF4ADE80.toInt())
+                  statusDot.setBackgroundColor(0xFF22C55E.toInt())
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/lookguard/shield/GuardService.kt
+          package com.lookguard.shield
+
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.content.Context
+          import android.graphics.PixelFormat
+          import android.graphics.Typeface
+          import android.os.Build
+          import android.text.InputType
+          import android.util.Size
+          import android.util.TypedValue
+          import android.view.Gravity
+          import android.view.View
+          import android.view.WindowManager
+          import android.widget.Button
+          import android.widget.EditText
+          import android.widget.ImageView
+          import android.widget.LinearLayout
+          import android.widget.TextView
+          import android.widget.Toast
+          import androidx.annotation.OptIn
+          import androidx.camera.core.CameraSelector
+          import androidx.camera.core.ExperimentalGetImage
+          import androidx.camera.core.ImageAnalysis
+          import androidx.camera.core.ImageProxy
+          import androidx.camera.lifecycle.ProcessCameraProvider
+          import androidx.core.app.NotificationCompat
+          import androidx.core.content.ContextCompat
+          import androidx.lifecycle.LifecycleService
+          import com.google.mlkit.vision.common.InputImage
+          import com.google.mlkit.vision.face.FaceDetection
+          import com.google.mlkit.vision.face.FaceDetectorOptions
+          import java.util.concurrent.Executors
+
+          class GuardService : LifecycleService() {
+
+              private lateinit var windowManager: WindowManager
+              private var shieldOverlay: View? = null
+              private var isShieldVisible = false
+
+              private val cameraExecutor = Executors.newSingleThreadExecutor()
+              private var lastProcessTime = 0L
+              private var suspiciousFrameCount = 0
+
+              private val detectorOptions = FaceDetectorOptions.Builder()
+                  .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
+                  .setMinFaceSize(0.12f)
+                  .build()
+              private val faceDetector = FaceDetection.getClient(detectorOptions)
+
+              private fun dp(value: Int): Int {
+                  return TypedValue.applyDimension(
+                      TypedValue.COMPLEX_UNIT_DIP,
+                      value.toFloat(),
+                      resources.displayMetrics
+                  ).toInt()
+              }
+
+              override fun onCreate() {
+                  super.onCreate()
+                  windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+                  startForegroundNotification()
+                  startFrontCameraAnalysis()
+              }
+
+              private fun startForegroundNotification() {
+                  val channelId = "lookguard_channel"
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      val channel = NotificationChannel(
+                          channelId,
+                          "LookGuard Himoya Xizmati",
+                          NotificationManager.IMPORTANCE_LOW
+                      )
+                      val manager = getSystemService(NotificationManager::class.java)
+                      manager.createNotificationChannel(channel)
+                  }
+
+                  val notification: Notification = NotificationCompat.Builder(this, channelId)
+                      .setContentTitle("LookGuard faol")
+                      .setContentText("Ekranga begona nigoh tushishi nazorat qilinmoqda")
+                      .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+                      .setOngoing(true)
+                      .build()
+
+                  startForeground(1, notification)
+              }
+
+              private fun startFrontCameraAnalysis() {
+                  val cameraProviderFuture = ProcessCameraProvider.getInstance(this)
+                  cameraProviderFuture.addListener({
+                      val cameraProvider = cameraProviderFuture.get()
+
+                      val imageAnalysis = ImageAnalysis.Builder()
+                          .setTargetResolution(Size(480, 360))
+                          .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                          .build()
+
+                      imageAnalysis.setAnalyzer(cameraExecutor) { imageProxy ->
+                          processFrame(imageProxy)
+                      }
+
+                      val cameraSelector = CameraSelector.DEFAULT_FRONT_CAMERA
+
+                      try {
+                          cameraProvider.unbindAll()
+                          cameraProvider.bindToLifecycle(this, cameraSelector, imageAnalysis)
+                      } catch (e: Exception) {
+                          e.printStackTrace()
+                      }
+                  }, ContextCompat.getMainExecutor(this))
+              }
+
+              @OptIn(ExperimentalGetImage::class)
+              private fun processFrame(imageProxy: ImageProxy) {
+                  val now = System.currentTimeMillis()
+                  if (now - lastProcessTime < 250) {
+                      imageProxy.close()
+                      return
+                  }
+                  lastProcessTime = now
+
+                  val prefs = getSharedPreferences("lookguard_prefs", Context.MODE_PRIVATE)
+                  val requiredFrames = prefs.getInt("sensitivity_frames", 2)
+
+                  val mediaImage = imageProxy.image
+                  if (mediaImage != null) {
+                      val image = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
+                      faceDetector.process(image)
+                          .addOnSuccessListener { faces ->
+                              if (faces.size > 1) {
+                                  suspiciousFrameCount++
+                                  if (suspiciousFrameCount >= requiredFrames && !isShieldVisible) {
+                                      showShieldOverlay()
+                                  }
+                              } else {
+                                  suspiciousFrameCount = 0
+                              }
+                          }
+                          .addOnCompleteListener {
+                              imageProxy.close()
+                          }
+                  } else {
+                      imageProxy.close()
+                  }
+              }
+
+              private fun showShieldOverlay() {
+                  ContextCompat.getMainExecutor(this).execute {
+                      if (isShieldVisible) return@execute
+
+                      val prefs = getSharedPreferences("lookguard_prefs", Context.MODE_PRIVATE)
+                      val correctPin = prefs.getString("pin_code", "1234") ?: "1234"
+
+                      val overlayLayout = LinearLayout(this).apply {
+                          orientation = LinearLayout.VERTICAL
+                          gravity = Gravity.CENTER
+                          setBackgroundResource(R.drawable.bg_cyber_screen)
+                          setPadding(dp(28), dp(28), dp(28), dp(28))
+                      }
+
+                      val shieldImg = ImageView(this).apply {
+                          setImageResource(R.drawable.ic_hero_shield)
+                          layoutParams = LinearLayout.LayoutParams(dp(120), dp(120)).apply {
+                              bottomMargin = dp(16)
+                          }
+                      }
+
+                      val warningText = TextView(this).apply {
+                          text = "⚠ BEGONA NIGOH ANIQLANDI!"
+                          textSize = 20f
+                          setTypeface(null, Typeface.BOLD)
+                          setTextColor(0xFFEF4444.toInt())
+                          gravity = Gravity.CENTER
+                      }
+
+                      val subText = TextView(this).apply {
+                          text = "Maxfiylik uchun ekran bloklandi. Ochish uchun PIN-kodni kiriting:"
+                          textSize = 14f
+                          setTextColor(0xFF94A3B8.toInt())
+                          gravity = Gravity.CENTER
+                          setPadding(0, dp(10), 0, dp(24))
+                      }
+
+                      val pinField = EditText(this).apply {
+                          hint = "PIN-kod"
+                          inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                          setTextColor(0xFFFFFFFF.toInt())
+                          setHintTextColor(0xFF64748B.toInt())
+                          setBackgroundResource(R.drawable.bg_input_box)
+                          gravity = Gravity.CENTER
+                          textSize = 20f
+                          setPadding(dp(16), dp(14), dp(16), dp(14))
+                          layoutParams = LinearLayout.LayoutParams(
+                              LinearLayout.LayoutParams.MATCH_PARENT,
+                              LinearLayout.LayoutParams.WRAP_CONTENT
+                          ).apply { bottomMargin = dp(18) }
+                      }
+
+                      val unlockBtn = Button(this).apply {
+                          text = "EKRANNI OCHISH"
+                          textSize = 15f
+                          setTypeface(null, Typeface.BOLD)
+                          setTextColor(0xFFFFFFFF.toInt())
+                          setBackgroundResource(R.drawable.btn_start_gradient)
+                          layoutParams = LinearLayout.LayoutParams(
+                              LinearLayout.LayoutParams.MATCH_PARENT,
+                              dp(52)
+                          )
+                          setOnClickListener {
+                              if (pinField.text.toString() == correctPin) {
+                                  hideShieldOverlay()
+                              } else {
+                                  pinField.setText("")
+                                  Toast.makeText(this@GuardService, "PIN noto'g'ri!", Toast.LENGTH_SHORT).show()
+                              }
+                          }
+                      }
+
+                      overlayLayout.addView(shieldImg)
+                      overlayLayout.addView(warningText)
+                      overlayLayout.addView(subText)
+                      overlayLayout.addView(pinField)
+                      overlayLayout.addView(unlockBtn)
+
+                      val layoutFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                          WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                      } else {
+                          @Suppress("DEPRECATION")
+                          WindowManager.LayoutParams.TYPE_PHONE
+                      }
+
+                      val params = WindowManager.LayoutParams(
+                          WindowManager.LayoutParams.MATCH_PARENT,
+                          WindowManager.LayoutParams.MATCH_PARENT,
+                          layoutFlag,
+                          WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                          PixelFormat.TRANSLUCENT
+                      )
+
+                      windowManager.addView(overlayLayout, params)
+                      shieldOverlay = overlayLayout
+                      isShieldVisible = true
+                  }
+              }
+
+              private fun hideShieldOverlay() {
+                  ContextCompat.getMainExecutor(this).execute {
+                      shieldOverlay?.let {
+                          windowManager.removeView(it)
+                          shieldOverlay = null
+                          isShieldVisible = false
+                          suspiciousFrameCount = 0
+                      }
+                  }
+              }
+
+              override fun onDestroy() {
+                  hideShieldOverlay()
+                  cameraExecutor.shutdown()
+                  faceDetector.close()
+                  super.onDestroy()
+              }
+          }
+          EOF
+
+      - name: Debug APK va Release AAB yaratish
+        run: |
+          ./gradlew assembleDebug bundleRelease --no-daemon
+
+      - name: Tayyor APK faylni yuklash
+        uses: actions/upload-artifact@v4
+        with:
+          name: LookGuard-Debug-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Tayyor AAB faylni yuklash
+        uses: actions/upload-artifact@v4
+        with:
+          name: LookGuard-Release-AAB
+          path: app/build/outputs/bundle/release/app-release.aab
