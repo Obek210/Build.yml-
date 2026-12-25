@@ -19,9 +19,6 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Android SDK va Gradle muhitini tayyorlash
-        uses: android-actions/setup-android@v3
-
       - name: LookGuard loyiha fayllarini yaratish
         run: |
           mkdir -p app/src/main/java/com/lookguard/shield
@@ -1152,9 +1149,15 @@ jobs:
           }
           EOF
 
+      - name: Android SDK litsenziyasi va local.properties
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "sdk.dir=$SDK_DIR" > local.properties
+          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+
       - name: Debug APK va Release AAB yaratish
         run: |
-          ./gradlew assembleDebug bundleRelease --no-daemon
+          gradle assembleDebug bundleRelease --no-daemon
 
       - name: Tayyor APK faylni yuklash
         uses: actions/upload-artifact@v4
@@ -1167,3 +1170,4 @@ jobs:
         with:
           name: LookGuard-Release-AAB
           path: app/build/outputs/bundle/release/app-release.aab
+
