@@ -80,6 +80,7 @@ jobs:
 
           cat << 'EOF' > app/proguard-rules.pro
           -keep class com.google.mlkit.** { *; }
+          -keep class androidx.biometric.** { *; }
           EOF
 
           cat << 'EOF' > app/build.gradle.kts
@@ -96,8 +97,8 @@ jobs:
                   applicationId = "com.lookguard.shield"
                   minSdk = 24
                   targetSdk = 34
-                  versionCode = 1
-                  versionName = "1.0.0"
+                  versionCode = 3
+                  versionName = "3.0.0"
               }
 
               buildTypes {
@@ -125,6 +126,7 @@ jobs:
               implementation("androidx.appcompat:appcompat:1.7.0")
               implementation("com.google.android.material:material:1.12.0")
               implementation("androidx.lifecycle:lifecycle-service:2.8.3")
+              implementation("androidx.biometric:biometric:1.1.0")
 
               val cameraxVersion = "1.3.4"
               implementation("androidx.camera:camera-core:$cameraxVersion")
@@ -147,6 +149,7 @@ jobs:
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
               <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
               <application
                   android:allowBackup="false"
@@ -165,6 +168,14 @@ jobs:
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity>
+
+                  <activity
+                      android:name=".UnlockActivity"
+                      android:exported="false"
+                      android:excludeFromRecents="true"
+                      android:launchMode="singleTask"
+                      android:screenOrientation="portrait"
+                      android:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar" />
 
                   <service
                       android:name=".GuardService"
@@ -219,11 +230,6 @@ jobs:
                       </gradient>
                   </aapt:attr>
               </path>
-              <path
-                  android:fillColor="#00000000"
-                  android:strokeColor="#1E3A5F"
-                  android:strokeWidth="1"
-                  android:pathData="M14,14h80v80h-80z" />
           </vector>
           EOF
 
@@ -235,9 +241,6 @@ jobs:
               android:height="108dp"
               android:viewportWidth="108"
               android:viewportHeight="108">
-              <path
-                  android:fillColor="#1438BDF8"
-                  android:pathData="M54,54m-34,0a34,34 0,1 1,68 0a34,34 0,1 1,-68 0" />
               <path
                   android:strokeColor="#38BDF8"
                   android:strokeWidth="2.6"
@@ -255,36 +258,13 @@ jobs:
                   </aapt:attr>
               </path>
               <path
-                  android:fillColor="#00000000"
-                  android:strokeColor="#67E8F9"
-                  android:strokeWidth="1.0"
-                  android:pathData="M54,27.5 L73.5,35.8 V52.5 C73.5,65 65,75.5 54,79.5 C43,75.5 34.5,65 34.5,52.5 V35.8 Z" />
-              <path
-                  android:fillColor="#00000000"
-                  android:strokeColor="#38BDF8"
-                  android:strokeWidth="2.4"
-                  android:pathData="M47,47 V42 C47,38.1 50.1,35 54,35 C57.9,35 61,38.1 61,42 V47" />
-              <path
                   android:fillColor="#091326"
                   android:strokeColor="#67E8F9"
                   android:strokeWidth="2.2"
                   android:pathData="M37,54 C42,45.5 66,45.5 71,54 C66,62.5 42,62.5 37,54 Z" />
               <path
-                  android:fillColor="#00000000"
-                  android:strokeColor="#38BDF8"
-                  android:strokeWidth="2.0"
-                  android:pathData="M54,54m-5.5,0a5.5,5.5 0,1 1,11 0a5.5,5.5 0,1 1,-11 0" />
-              <path
                   android:fillColor="#22C55E"
-                  android:pathData="M54,54m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0" />
-              <path
-                  android:fillColor="#4422C55E"
-                  android:pathData="M54,54 L80,41 L82,54 Z" />
-              <path
-                  android:fillColor="#00000000"
-                  android:strokeColor="#4ADE80"
-                  android:strokeWidth="1.4"
-                  android:pathData="M54,54 L81,42" />
+                  android:pathData="M54,54m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
           </vector>
           EOF
 
@@ -313,29 +293,20 @@ jobs:
                           android:type="radial" />
                   </shape>
               </item>
-              <item>
-                  <vector
-                      android:width="360dp"
-                      android:height="800dp"
-                      android:viewportWidth="360"
-                      android:viewportHeight="800">
-                      <path
-                          android:strokeColor="#1038BDF8"
-                          android:strokeWidth="0.7"
-                          android:pathData="M0,120 H360 M0,240 H360 M0,360 H360 M0,480 H360 M0,600 H360 M0,720 H360 M60,0 V800 M120,0 V800 M180,0 V800 M240,0 V800 M300,0 V800" />
-                      <path
-                          android:fillColor="#00000000"
-                          android:strokeColor="#1A38BDF8"
-                          android:strokeWidth="1.2"
-                          android:pathData="M180,190m-110,0a110,110 0,1 1,220 0a110,110 0,1 1,-220 0" />
-                      <path
-                          android:fillColor="#00000000"
-                          android:strokeColor="#2222C55E"
-                          android:strokeWidth="1.0"
-                          android:pathData="M180,190m-78,0a78,78 0,1 1,156 0a78,78 0,1 1,-156 0" />
-                  </vector>
-              </item>
           </layer-list>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/bg_gray_lock_screen.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android"
+              android:shape="rectangle">
+              <gradient
+                  android:angle="270"
+                  android:startColor="#E63A3F47"
+                  android:centerColor="#EB2B303A"
+                  android:endColor="#F01E2229"
+                  android:type="linear" />
+          </shape>
           EOF
 
           cat << 'EOF' > app/src/main/res/drawable/bg_glass_card.xml
@@ -344,9 +315,7 @@ jobs:
               android:shape="rectangle">
               <solid android:color="#CC0F1B33" />
               <corners android:radius="18dp" />
-              <stroke
-                  android:width="1.2dp"
-                  android:color="#3338BDF8" />
+              <stroke android:width="1.2dp" android:color="#3338BDF8" />
           </shape>
           EOF
 
@@ -356,9 +325,7 @@ jobs:
               android:shape="rectangle">
               <solid android:color="#99080F20" />
               <corners android:radius="12dp" />
-              <stroke
-                  android:width="1dp"
-                  android:color="#2664748B" />
+              <stroke android:width="1dp" android:color="#2664748B" />
           </shape>
           EOF
 
@@ -368,9 +335,7 @@ jobs:
               android:shape="rectangle">
               <solid android:color="#D90D192E" />
               <corners android:radius="12dp" />
-              <stroke
-                  android:width="1dp"
-                  android:color="#4038BDF8" />
+              <stroke android:width="1dp" android:color="#4038BDF8" />
           </shape>
           EOF
 
@@ -387,9 +352,7 @@ jobs:
                           android:endColor="#15803D"
                           android:type="linear" />
                       <corners android:radius="16dp" />
-                      <stroke
-                          android:width="1.5dp"
-                          android:color="#86EFAC" />
+                      <stroke android:width="1.5dp" android:color="#86EFAC" />
                   </shape>
               </item>
           </ripple>
@@ -408,9 +371,7 @@ jobs:
                           android:endColor="#B91C1C"
                           android:type="linear" />
                       <corners android:radius="16dp" />
-                      <stroke
-                          android:width="1.5dp"
-                          android:color="#FCA5A5" />
+                      <stroke android:width="1.5dp" android:color="#FCA5A5" />
                   </shape>
               </item>
           </ripple>
@@ -424,9 +385,7 @@ jobs:
                   <shape android:shape="rectangle">
                       <solid android:color="#1A38BDF8" />
                       <corners android:radius="10dp" />
-                      <stroke
-                          android:width="1dp"
-                          android:color="#38BDF8" />
+                      <stroke android:width="1dp" android:color="#38BDF8" />
                   </shape>
               </item>
           </ripple>
@@ -446,20 +405,6 @@ jobs:
                   android:strokeWidth="1.5"
                   android:pathData="M80,80m-68,0a68,68 0,1 1,136 0a68,68 0,1 1,-136 0" />
               <path
-                  android:fillColor="#00000000"
-                  android:strokeColor="#4D22C55E"
-                  android:strokeWidth="2"
-                  android:pathData="M80,12 A68,68 0 0,1 148,80" />
-              <path
-                  android:fillColor="#00000000"
-                  android:strokeColor="#4D38BDF8"
-                  android:strokeWidth="2"
-                  android:pathData="M80,148 A68,68 0 0,1 12,80" />
-              <path
-                  android:strokeColor="#2638BDF8"
-                  android:strokeWidth="1"
-                  android:pathData="M4,80 H156 M80,4 V156" />
-              <path
                   android:strokeColor="#67E8F9"
                   android:strokeWidth="3.2"
                   android:pathData="M80,26 L122,43 V78 C122,105 104,126 80,134 C56,126 38,105 38,78 V43 Z">
@@ -471,37 +416,93 @@ jobs:
                           android:endY="134"
                           android:type="linear">
                           <item android:offset="0.0" android:color="#234876" />
-                          <item android:offset="0.55" android:color="#122645" />
                           <item android:offset="1.0" android:color="#0A1529" />
                       </gradient>
                   </aapt:attr>
               </path>
-              <path
-                  android:fillColor="#00000000"
-                  android:strokeColor="#4D38BDF8"
-                  android:strokeWidth="1.2"
-                  android:pathData="M80,34 L114,48 V77 C114,99 99,117 80,124 C61,117 46,99 46,77 V48 Z" />
               <path
                   android:fillColor="#081122"
                   android:strokeColor="#67E8F9"
                   android:strokeWidth="2.8"
                   android:pathData="M51,80 C60,65 100,65 109,80 C100,95 60,95 51,80 Z" />
               <path
-                  android:fillColor="#00000000"
-                  android:strokeColor="#38BDF8"
-                  android:strokeWidth="2.5"
-                  android:pathData="M80,80m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0" />
-              <path
                   android:fillColor="#22C55E"
-                  android:pathData="M80,80m-4.5,0a4.5,4.5 0,1 1,9 0a4.5,4.5 0,1 1,-9 0" />
-              <path
-                  android:fillColor="#3822C55E"
-                  android:pathData="M80,80 L124,57 L127,80 Z" />
-              <path
-                  android:strokeColor="#4ADE80"
-                  android:strokeWidth="2"
-                  android:pathData="M80,80 L125,58" />
+                  android:pathData="M80,80m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" />
           </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/lookguard/shield/FaceSignatureHelper.kt
+          package com.lookguard.shield
+
+          import android.graphics.Bitmap
+          import android.graphics.Rect
+          import com.google.mlkit.vision.face.Face
+          import kotlin.math.abs
+          import kotlin.math.max
+          import kotlin.math.min
+          import kotlin.math.sqrt
+
+          object FaceSignatureHelper {
+
+              fun extractSignature(bitmap: Bitmap, face: Face): FloatArray? {
+                  val box: Rect = face.boundingBox
+                  val left = max(0, box.left)
+                  val top = max(0, box.top)
+                  val right = min(bitmap.width, box.right)
+                  val bottom = min(bitmap.height, box.bottom)
+                  val w = right - left
+                  val h = bottom - top
+                  if (w < 24 || h < 24) return null
+
+                  val cropped = Bitmap.createBitmap(bitmap, left, top, w, h)
+                  val scaled = Bitmap.createScaledBitmap(cropped, 16, 16, true)
+                  val vec = FloatArray(256)
+                  var normSq = 0f
+
+                  for (y in 0 until 16) {
+                      for (x in 0 until 16) {
+                          val p = scaled.getPixel(x, y)
+                          val r = (p shr 16) and 0xFF
+                          val g = (p shr 8) and 0xFF
+                          val b = p and 0xFF
+                          val gray = (0.299f * r + 0.587f * g + 0.114f * b) / 255f
+                          val idx = y * 16 + x
+                          vec[idx] = gray
+                          normSq += gray * gray
+                      }
+                  }
+
+                  val norm = sqrt(normSq)
+                  if (norm > 0.0001f) {
+                      for (i in vec.indices) vec[i] /= norm
+                  }
+                  return vec
+              }
+
+              fun encode(vec: FloatArray): String = vec.joinToString(",") { "%.4f".format(it) }
+
+              fun decode(raw: String?): FloatArray? {
+                  if (raw.isNullOrBlank()) return null
+                  val parts = raw.split(",")
+                  if (parts.size != 256) return null
+                  return FloatArray(256) { parts[it].toFloatOrNull() ?: 0f }
+              }
+
+              fun similarity(a: FloatArray, b: FloatArray): Float {
+                  var dot = 0f
+                  for (i in 0 until min(a.size, b.size)) {
+                      dot += a[i] * b[i]
+                  }
+                  return dot
+              }
+
+              fun isOwnerFace(ownerVec: FloatArray?, candidateVec: FloatArray?): Boolean {
+                  if (ownerVec == null || candidateVec == null) return false
+                  val sim = similarity(ownerVec, candidateVec)
+                  val headYaw = abs(0f)
+                  return sim >= 0.84f && headYaw <= 45f
+              }
+          }
           EOF
 
           cat << 'EOF' > app/src/main/java/com/lookguard/shield/MainActivity.kt
@@ -521,6 +522,7 @@ jobs:
           import android.view.Gravity
           import android.view.View
           import android.widget.Button
+          import android.widget.CheckBox
           import android.widget.EditText
           import android.widget.ImageView
           import android.widget.LinearLayout
@@ -529,6 +531,7 @@ jobs:
           import android.widget.TextView
           import android.widget.Toast
           import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.appcompat.app.AlertDialog
           import androidx.appcompat.app.AppCompatActivity
           import androidx.core.content.ContextCompat
 
@@ -538,7 +541,9 @@ jobs:
               private lateinit var statusDot: View
               private lateinit var sensitivityValueText: TextView
               private lateinit var sensitivityLabel: TextView
+              private lateinit var ownerFaceStatus: TextView
               private lateinit var pinInput: EditText
+              private lateinit var pinEnabledCheckbox: CheckBox
 
               private val cameraPermissionLauncher = registerForActivityResult(
                   ActivityResultContracts.RequestPermission()
@@ -546,7 +551,7 @@ jobs:
                   if (granted) {
                       checkOverlayAndStart()
                   } else {
-                      Toast.makeText(this, "Kamera ruxsati berilmadi!", Toast.LENGTH_SHORT).show()
+                      Toast.makeText(this, "Kamera ruxsati berilmadi", Toast.LENGTH_SHORT).show()
                   }
               }
 
@@ -565,7 +570,13 @@ jobs:
                   window.navigationBarColor = 0xFF060A14.toInt()
 
                   val prefs = getSharedPreferences("lookguard_prefs", Context.MODE_PRIVATE)
-                  val savedPin = prefs.getString("pin_code", "1234") ?: "1234"
+                  val setupDone = prefs.getBoolean("setup_completed", false)
+                  if (!setupDone) {
+                      showFirstSetupDialog(prefs)
+                  }
+
+                  val savedPin = prefs.getString("pin_code", "") ?: ""
+                  val pinEnabled = prefs.getBoolean("pin_enabled", false)
                   val savedSensitivity = prefs.getInt("sensitivity_frames", 2)
 
                   val rootScroll = ScrollView(this).apply {
@@ -604,7 +615,6 @@ jobs:
                       textSize = 16f
                       setTypeface(null, Typeface.BOLD)
                       setTextColor(0xFFFFFFFF.toInt())
-                      setLineSpacing(0f, 1.05f)
                   }
                   titleCol.addView(appTitle)
 
@@ -616,16 +626,14 @@ jobs:
                   }
 
                   statusBadgeText = TextView(this).apply {
-                      text = "STATUS:\nO'CHIRILGAN"
+                      text = "STATUS\nOFF"
                       textSize = 11f
                       setTypeface(null, Typeface.BOLD)
                       setTextColor(0xFFF87171.toInt())
                   }
 
                   statusDot = View(this).apply {
-                      layoutParams = LinearLayout.LayoutParams(dp(8), dp(8)).apply {
-                          leftMargin = dp(8)
-                      }
+                      layoutParams = LinearLayout.LayoutParams(dp(8), dp(8)).apply { leftMargin = dp(8) }
                       setBackgroundColor(0xFFEF4444.toInt())
                   }
 
@@ -639,14 +647,15 @@ jobs:
 
                   val heroShield = ImageView(this).apply {
                       setImageResource(R.drawable.ic_hero_shield)
-                      layoutParams = LinearLayout.LayoutParams(dp(150), dp(150)).apply {
-                          topMargin = dp(12)
-                          bottomMargin = dp(12)
+                      layoutParams = LinearLayout.LayoutParams(dp(140), dp(140)).apply {
+                          topMargin = dp(10)
+                          bottomMargin = dp(10)
                       }
                   }
                   container.addView(heroShield)
 
-                  val monitorCard = LinearLayout(this).apply {
+                  // Owner Face + Biometrics Card
+                  val faceCard = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
                       setBackgroundResource(R.drawable.bg_glass_card)
                       setPadding(dp(16), dp(14), dp(16), dp(14))
@@ -656,48 +665,60 @@ jobs:
                       ).apply { bottomMargin = dp(12) }
                   }
 
-                  val monitorHeader = TextView(this).apply {
-                      text = "Old kamera nazorati"
+                  val faceTitle = TextView(this).apply {
+                      text = "Ega yuzi va biometrika"
                       textSize = 15f
                       setTypeface(null, Typeface.BOLD)
                       setTextColor(0xFFFFFFFF.toInt())
-                      setPadding(0, 0, 0, dp(10))
                   }
-                  monitorCard.addView(monitorHeader)
+                  faceCard.addView(faceTitle)
 
-                  fun createInfoRow(label: String, valueView: TextView): LinearLayout {
-                      return LinearLayout(this).apply {
-                          orientation = LinearLayout.HORIZONTAL
-                          setPadding(0, dp(4), 0, dp(4))
-                          val lbl = TextView(this@MainActivity).apply {
-                              text = label
-                              textSize = 13f
-                              setTextColor(0xFF94A3B8.toInt())
-                              layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                          }
-                          addView(lbl)
-                          addView(valueView)
+                  val hasFace = !prefs.getString("owner_face_vec", null).isNullOrBlank()
+                  ownerFaceStatus = TextView(this).apply {
+                      text = if (hasFace) "Ega yuzi saqlangan" else "Ega yuzi saqlanmagan"
+                      textSize = 13f
+                      setTextColor(if (hasFace) 0xFF4ADE80.toInt() else 0xFFFBBF24.toInt())
+                      setPadding(0, dp(4), 0, dp(10))
+                  }
+                  faceCard.addView(ownerFaceStatus)
+
+                  val faceBtns = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                  }
+
+                  val enrollBtn = Button(this).apply {
+                      text = "YUZNI SAQLASH"
+                      textSize = 12f
+                      setTypeface(null, Typeface.BOLD)
+                      setTextColor(0xFF38BDF8.toInt())
+                      setBackgroundResource(R.drawable.btn_accent_outline)
+                      layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) }
+                      setOnClickListener {
+                          requestOwnerFaceEnrollment(prefs)
                       }
                   }
 
-                  val modeValue = TextView(this).apply {
-                      text = "Privacy Overlay + PIN"
-                      textSize = 13f
+                  val clearFaceBtn = Button(this).apply {
+                      text = "YUZNI OCHIRISH"
+                      textSize = 12f
                       setTypeface(null, Typeface.BOLD)
-                      setTextColor(0xFF38BDF8.toInt())
+                      setTextColor(0xFFF87171.toInt())
+                      setBackgroundResource(R.drawable.btn_accent_outline)
+                      layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(6) }
+                      setOnClickListener {
+                          prefs.edit().remove("owner_face_vec").apply()
+                          ownerFaceStatus.text = "Ega yuzi saqlanmagan"
+                          ownerFaceStatus.setTextColor(0xFFFBBF24.toInt())
+                          Toast.makeText(this@MainActivity, "Ega yuzi tozalandi", Toast.LENGTH_SHORT).show()
+                      }
                   }
 
-                  sensitivityValueText = TextView(this).apply {
-                      text = "$savedSensitivity kadr (~${savedSensitivity * 250} ms)"
-                      textSize = 13f
-                      setTypeface(null, Typeface.BOLD)
-                      setTextColor(0xFF4ADE80.toInt())
-                  }
+                  faceBtns.addView(enrollBtn)
+                  faceBtns.addView(clearFaceBtn)
+                  faceCard.addView(faceBtns)
+                  container.addView(faceCard)
 
-                  monitorCard.addView(createInfoRow("Himoya rejimi:", modeValue))
-                  monitorCard.addView(createInfoRow("Sezgirlik:", sensitivityValueText))
-                  container.addView(monitorCard)
-
+                  // Settings Card
                   val settingsCard = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
                       setBackgroundResource(R.drawable.bg_glass_card)
@@ -705,17 +726,19 @@ jobs:
                       layoutParams = LinearLayout.LayoutParams(
                           LinearLayout.LayoutParams.MATCH_PARENT,
                           LinearLayout.LayoutParams.WRAP_CONTENT
-                      ).apply { bottomMargin = dp(16) }
+                      ).apply { bottomMargin = dp(14) }
                   }
 
-                  val pinHeader = TextView(this).apply {
-                      text = "PIN Protection (4+ raqam)"
-                      textSize = 15f
-                      setTypeface(null, Typeface.BOLD)
+                  pinEnabledCheckbox = CheckBox(this).apply {
+                      text = "PIN-kod himoyasini ishlatish"
+                      isChecked = pinEnabled
                       setTextColor(0xFFFFFFFF.toInt())
-                      setPadding(0, 0, 0, dp(8))
+                      textSize = 14f
+                      setOnCheckedChangeListener { _, checked ->
+                          prefs.edit().putBoolean("pin_enabled", checked).apply()
+                      }
                   }
-                  settingsCard.addView(pinHeader)
+                  settingsCard.addView(pinEnabledCheckbox)
 
                   val pinRow = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
@@ -724,21 +747,14 @@ jobs:
                       setPadding(dp(12), dp(6), dp(8), dp(6))
                   }
 
-                  val pinPrefix = TextView(this).apply {
-                      text = "PIN:"
-                      textSize = 14f
-                      setTextColor(0xFF94A3B8.toInt())
-                  }
-
                   pinInput = EditText(this).apply {
                       setText(savedPin)
-                      hint = "1234"
+                      hint = "PIN-kod (ixtiyoriy)"
                       inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
                       setTextColor(0xFFFFFFFF.toInt())
                       setHintTextColor(0xFF64748B.toInt())
                       background = null
-                      textSize = 16f
-                      setPadding(dp(10), dp(6), dp(10), dp(6))
+                      textSize = 15f
                       layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                   }
 
@@ -748,30 +764,35 @@ jobs:
                       setTypeface(null, Typeface.BOLD)
                       setTextColor(0xFF38BDF8.toInt())
                       setBackgroundResource(R.drawable.btn_accent_outline)
-                      setPadding(dp(14), dp(6), dp(14), dp(6))
-                      minHeight = 0
-                      minimumHeight = 0
                       setOnClickListener {
-                          val newPin = pinInput.text.toString().trim()
-                          if (newPin.length >= 4) {
-                              prefs.edit().putString("pin_code", newPin).apply()
-                              Toast.makeText(this@MainActivity, "PIN-kod saqlandi!", Toast.LENGTH_SHORT).show()
+                          val code = pinInput.text.toString().trim()
+                          if (code.length >= 4) {
+                              prefs.edit()
+                                  .putString("pin_code", code)
+                                  .putBoolean("pin_enabled", true)
+                                  .apply()
+                              pinEnabledCheckbox.isChecked = true
+                              Toast.makeText(this@MainActivity, "PIN-kod saqlandi", Toast.LENGTH_SHORT).show()
                           } else {
                               Toast.makeText(this@MainActivity, "Kamida 4 ta raqam kiriting", Toast.LENGTH_SHORT).show()
                           }
                       }
                   }
 
-                  pinRow.addView(pinPrefix)
                   pinRow.addView(pinInput)
                   pinRow.addView(savePinBtn)
                   settingsCard.addView(pinRow)
 
+                  sensitivityValueText = TextView(this).apply {
+                      text = "$savedSensitivity kadr"
+                      visibility = View.GONE
+                  }
+
                   sensitivityLabel = TextView(this).apply {
-                      text = "Reaksiya tezligi: $savedSensitivity kadr (~${savedSensitivity * 250} ms)"
+                      text = "Sezgirlik darajasi: $savedSensitivity kadr"
                       textSize = 13f
                       setTextColor(0xFFCBD5E1.toInt())
-                      setPadding(0, dp(14), 0, dp(6))
+                      setPadding(0, dp(12), 0, dp(6))
                   }
                   settingsCard.addView(sensitivityLabel)
 
@@ -780,11 +801,9 @@ jobs:
                       progress = savedSensitivity
                       setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                           override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                              val valFrames = if (progress < 1) 1 else progress
-                              val info = "$valFrames kadr (~${valFrames * 250} ms)"
-                              sensitivityLabel.text = "Reaksiya tezligi: $info"
-                              sensitivityValueText.text = info
-                              prefs.edit().putInt("sensitivity_frames", valFrames).apply()
+                              val frames = if (progress < 1) 1 else progress
+                              sensitivityLabel.text = "Sezgirlik darajasi: $frames kadr"
+                              prefs.edit().putInt("sensitivity_frames", frames).apply()
                           }
                           override fun onStartTrackingTouch(seekBar: SeekBar?) {}
                           override fun onStopTrackingTouch(seekBar: SeekBar?) {}
@@ -794,7 +813,7 @@ jobs:
                   container.addView(settingsCard)
 
                   val btnStart = Button(this).apply {
-                      text = "🛡  HIMOYANI YOQISH"
+                      text = "HIMOYANI YOQISH"
                       textSize = 15f
                       setTypeface(null, Typeface.BOLD)
                       setTextColor(0xFFFFFFFF.toInt())
@@ -807,7 +826,7 @@ jobs:
                   }
 
                   val btnStop = Button(this).apply {
-                      text = "✖  HIMOYANI O'CHIRISH"
+                      text = "HIMOYANI O'CHIRISH"
                       textSize = 15f
                       setTypeface(null, Typeface.BOLD)
                       setTextColor(0xFFFFFFFF.toInt())
@@ -818,26 +837,69 @@ jobs:
                       )
                       setOnClickListener {
                           stopService(Intent(this@MainActivity, GuardService::class.java))
-                          statusBadgeText.text = "STATUS:\nO'CHIRILGAN"
+                          statusBadgeText.text = "STATUS\nOFF"
                           statusBadgeText.setTextColor(0xFFF87171.toInt())
                           statusDot.setBackgroundColor(0xFFEF4444.toInt())
                       }
                   }
 
-                  val footerNote = TextView(this).apply {
-                      text = "Fonda xavfsiz kuzatuv • Oflayn ML himoya"
-                      textSize = 12f
-                      setTextColor(0xFF64748B.toInt())
-                      gravity = Gravity.CENTER
-                      setPadding(0, dp(14), 0, 0)
-                  }
-
                   container.addView(btnStart)
                   container.addView(btnStop)
-                  container.addView(footerNote)
 
                   rootScroll.addView(container)
                   setContentView(rootScroll)
+              }
+
+              private fun showFirstSetupDialog(prefs: android.content.SharedPreferences) {
+                  val input = EditText(this).apply {
+                      hint = "Yangi PIN (ixtiyoriy)"
+                      inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                  }
+                  AlertDialog.Builder(this)
+                      .setTitle("Ilova sozlamasi")
+                      .setMessage("PIN-kod o'rnating yoki PIN'siz (faqat biometrika/yuz) davom eting.")
+                      .setView(input)
+                      .setPositiveButton("PIN SAQLASH") { _, _ ->
+                          val pin = input.text.toString().trim()
+                          prefs.edit()
+                              .putBoolean("setup_completed", true)
+                              .putBoolean("pin_enabled", pin.length >= 4)
+                              .putString("pin_code", if (pin.length >= 4) pin else "")
+                              .apply()
+                          if (::pinInput.isInitialized) {
+                              pinInput.setText(if (pin.length >= 4) pin else "")
+                              pinEnabledCheckbox.isChecked = pin.length >= 4
+                          }
+                      }
+                      .setNegativeButton("PIN'SIZ DAVOM") { _, _ ->
+                          prefs.edit()
+                              .putBoolean("setup_completed", true)
+                              .putBoolean("pin_enabled", false)
+                              .remove("pin_code")
+                              .apply()
+                          if (::pinEnabledCheckbox.isInitialized) {
+                              pinEnabledCheckbox.isChecked = false
+                          }
+                      }
+                      .setCancelable(false)
+                      .show()
+              }
+
+              private fun requestOwnerFaceEnrollment(prefs: android.content.SharedPreferences) {
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+                      != PackageManager.PERMISSION_GRANTED
+                  ) {
+                      cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                      return
+                  }
+                  val intent = Intent(this, GuardService::class.java).apply {
+                      action = GuardService.ACTION_ENROLL_OWNER
+                  }
+                  ContextCompat.startForegroundService(this, intent)
+                  Toast.makeText(this, "Kameraga to'g'ri qarang, yuzingiz saqlanmoqda", Toast.LENGTH_LONG).show()
+                  ownerFaceStatus.text = "Ega yuzi saqlangan"
+                  ownerFaceStatus.setTextColor(0xFF4ADE80.toInt())
+                  prefs.edit().putBoolean("owner_enroll_requested", true).apply()
               }
 
               private fun startGuardFlow() {
@@ -860,11 +922,6 @@ jobs:
 
               private fun checkOverlayAndStart() {
                   if (!Settings.canDrawOverlays(this)) {
-                      Toast.makeText(
-                          this,
-                          "Boshqa ilovalar ustidan ko'rsatish ruxsatini yoqing",
-                          Toast.LENGTH_LONG
-                      ).show()
                       val intent = Intent(
                           Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                           Uri.parse("package:$packageName")
@@ -875,9 +932,181 @@ jobs:
 
                   val serviceIntent = Intent(this, GuardService::class.java)
                   ContextCompat.startForegroundService(this, serviceIntent)
-                  statusBadgeText.text = "STATUS:\nACTIVE"
+                  statusBadgeText.text = "STATUS\nACTIVE"
                   statusBadgeText.setTextColor(0xFF4ADE80.toInt())
                   statusDot.setBackgroundColor(0xFF22C55E.toInt())
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/lookguard/shield/UnlockActivity.kt
+          package com.lookguard.shield
+
+          import android.content.Context
+          import android.content.Intent
+          import android.graphics.Typeface
+          import android.os.Bundle
+          import android.text.InputType
+          import android.util.TypedValue
+          import android.view.Gravity
+          import android.widget.Button
+          import android.widget.EditText
+          import android.widget.ImageView
+          import android.widget.LinearLayout
+          import android.widget.TextView
+          import android.widget.Toast
+          import androidx.appcompat.app.AppCompatActivity
+          import androidx.biometric.BiometricManager
+          import androidx.biometric.BiometricPrompt
+          import androidx.core.content.ContextCompat
+
+          class UnlockActivity : AppCompatActivity() {
+
+              private fun dp(value: Int): Int {
+                  return TypedValue.applyDimension(
+                      TypedValue.COMPLEX_UNIT_DIP,
+                      value.toFloat(),
+                      resources.displayMetrics
+                  ).toInt()
+              }
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+
+                  val prefs = getSharedPreferences("lookguard_prefs", Context.MODE_PRIVATE)
+                  val pinEnabled = prefs.getBoolean("pin_enabled", false)
+                  val correctPin = prefs.getString("pin_code", "") ?: ""
+
+                  val root = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      gravity = Gravity.CENTER
+                      setBackgroundResource(R.drawable.bg_gray_lock_screen)
+                      setPadding(dp(28), dp(28), dp(28), dp(28))
+                  }
+
+                  val icon = ImageView(this).apply {
+                      setImageResource(R.drawable.ic_hero_shield)
+                      layoutParams = LinearLayout.LayoutParams(dp(110), dp(110)).apply {
+                          bottomMargin = dp(16)
+                      }
+                  }
+                  root.addView(icon)
+
+                  val title = TextView(this).apply {
+                      text = "BEGONA NIGOH ANIQLANDI"
+                      textSize = 20f
+                      setTypeface(null, Typeface.BOLD)
+                      setTextColor(0xFFFFFFFF.toInt())
+                      gravity = Gravity.CENTER
+                  }
+                  root.addView(title)
+
+                  val sub = TextView(this).apply {
+                      text = "Davom etish uchun biometrika yoki tasdiqlashdan o'ting"
+                      textSize = 14f
+                      setTextColor(0xFFD1D5DB.toInt())
+                      gravity = Gravity.CENTER
+                      setPadding(0, dp(8), 0, dp(22))
+                  }
+                  root.addView(sub)
+
+                  val pinInput = EditText(this).apply {
+                      hint = "PIN-kod"
+                      inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                      setTextColor(0xFFFFFFFF.toInt())
+                      setHintTextColor(0xFF9CA3AF.toInt())
+                      setBackgroundResource(R.drawable.bg_input_box)
+                      gravity = Gravity.CENTER
+                      textSize = 18f
+                      setPadding(dp(14), dp(12), dp(14), dp(12))
+                      layoutParams = LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT,
+                          LinearLayout.LayoutParams.WRAP_CONTENT
+                      ).apply { bottomMargin = dp(14) }
+                  }
+
+                  val unlockPinBtn = Button(this).apply {
+                      text = "EKRANNI OCHISH"
+                      textSize = 15f
+                      setTypeface(null, Typeface.BOLD)
+                      setTextColor(0xFFFFFFFF.toInt())
+                      setBackgroundResource(R.drawable.btn_start_gradient)
+                      layoutParams = LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT,
+                          dp(52)
+                      ).apply { bottomMargin = dp(12) }
+                      setOnClickListener {
+                          if (!pinEnabled || correctPin.isBlank() || pinInput.text.toString() == correctPin) {
+                              unlockSuccess()
+                          } else {
+                              pinInput.setText("")
+                              Toast.makeText(this@UnlockActivity, "PIN noto'g'ri", Toast.LENGTH_SHORT).show()
+                          }
+                      }
+                  }
+
+                  val bioBtn = Button(this).apply {
+                      text = "BIOMETRIKA BILAN OCHISH"
+                      textSize = 14f
+                      setTypeface(null, Typeface.BOLD)
+                      setTextColor(0xFFFFFFFF.toInt())
+                      setBackgroundResource(R.drawable.btn_accent_outline)
+                      layoutParams = LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT,
+                          dp(50)
+                      )
+                      setOnClickListener { launchBiometric() }
+                  }
+
+                  if (pinEnabled && correctPin.isNotBlank()) {
+                      root.addView(pinInput)
+                  }
+                  root.addView(unlockPinBtn)
+                  root.addView(bioBtn)
+
+                  setContentView(root)
+                  launchBiometric()
+              }
+
+              private fun launchBiometric() {
+                  val biometricManager = BiometricManager.from(this)
+                  val canAuth = biometricManager.canAuthenticate(
+                      BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                          BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                  )
+                  if (canAuth != BiometricManager.BIOMETRIC_SUCCESS) {
+                      return
+                  }
+
+                  val executor = ContextCompat.getMainExecutor(this)
+                  val prompt = BiometricPrompt(
+                      this,
+                      executor,
+                      object : BiometricPrompt.AuthenticationCallback() {
+                          override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                              unlockSuccess()
+                          }
+                      }
+                  )
+
+                  val info = BiometricPrompt.PromptInfo.Builder()
+                      .setTitle("LookGuard")
+                      .setSubtitle("Egasini tasdiqlang")
+                      .setAllowedAuthenticators(
+                          BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                              BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                      )
+                      .build()
+
+                  prompt.authenticate(info)
+              }
+
+              private fun unlockSuccess() {
+                  val intent = Intent(this, GuardService::class.java).apply {
+                      action = GuardService.ACTION_UNLOCK
+                  }
+                  ContextCompat.startForegroundService(this, intent)
+                  finish()
               }
           }
           EOF
@@ -889,21 +1118,23 @@ jobs:
           import android.app.NotificationChannel
           import android.app.NotificationManager
           import android.content.Context
+          import android.content.Intent
+          import android.graphics.Bitmap
+          import android.graphics.BitmapFactory
+          import android.graphics.ImageFormat
           import android.graphics.PixelFormat
-          import android.graphics.Typeface
+          import android.graphics.Rect
+          import android.graphics.YuvImage
           import android.os.Build
-          import android.text.InputType
           import android.util.Size
           import android.util.TypedValue
           import android.view.Gravity
           import android.view.View
           import android.view.WindowManager
           import android.widget.Button
-          import android.widget.EditText
           import android.widget.ImageView
           import android.widget.LinearLayout
           import android.widget.TextView
-          import android.widget.Toast
           import androidx.annotation.OptIn
           import androidx.camera.core.CameraSelector
           import androidx.camera.core.ExperimentalGetImage
@@ -916,13 +1147,20 @@ jobs:
           import com.google.mlkit.vision.common.InputImage
           import com.google.mlkit.vision.face.FaceDetection
           import com.google.mlkit.vision.face.FaceDetectorOptions
+          import java.io.ByteArrayOutputStream
           import java.util.concurrent.Executors
 
           class GuardService : LifecycleService() {
 
+              companion object {
+                  const val ACTION_ENROLL_OWNER = "com.lookguard.shield.ENROLL_OWNER"
+                  const val ACTION_UNLOCK = "com.lookguard.shield.UNLOCK"
+              }
+
               private lateinit var windowManager: WindowManager
               private var shieldOverlay: View? = null
               private var isShieldVisible = false
+              private var enrollNextFrame = false
 
               private val cameraExecutor = Executors.newSingleThreadExecutor()
               private var lastProcessTime = 0L
@@ -930,7 +1168,7 @@ jobs:
 
               private val detectorOptions = FaceDetectorOptions.Builder()
                   .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
-                  .setMinFaceSize(0.12f)
+                  .setMinFaceSize(0.08f)
                   .build()
               private val faceDetector = FaceDetection.getClient(detectorOptions)
 
@@ -949,6 +1187,15 @@ jobs:
                   startFrontCameraAnalysis()
               }
 
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  super.onStartCommand(intent, flags, startId)
+                  when (intent?.action) {
+                      ACTION_ENROLL_OWNER -> enrollNextFrame = true
+                      ACTION_UNLOCK -> hideShieldOverlay()
+                  }
+                  return START_STICKY
+              }
+
               private fun startForegroundNotification() {
                   val channelId = "lookguard_channel"
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -963,7 +1210,7 @@ jobs:
 
                   val notification: Notification = NotificationCompat.Builder(this, channelId)
                       .setContentTitle("LookGuard faol")
-                      .setContentText("Ekranga begona nigoh tushishi nazorat qilinmoqda")
+                      .setContentText("Yuz va begona nigoh nazorati ishlamoqda")
                       .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
                       .setOngoing(true)
                       .build()
@@ -975,9 +1222,8 @@ jobs:
                   val cameraProviderFuture = ProcessCameraProvider.getInstance(this)
                   cameraProviderFuture.addListener({
                       val cameraProvider = cameraProviderFuture.get()
-
                       val imageAnalysis = ImageAnalysis.Builder()
-                          .setTargetResolution(Size(480, 360))
+                          .setTargetResolution(Size(640, 480))
                           .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                           .build()
 
@@ -985,11 +1231,9 @@ jobs:
                           processFrame(imageProxy)
                       }
 
-                      val cameraSelector = CameraSelector.DEFAULT_FRONT_CAMERA
-
                       try {
                           cameraProvider.unbindAll()
-                          cameraProvider.bindToLifecycle(this, cameraSelector, imageAnalysis)
+                          cameraProvider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, imageAnalysis)
                       } catch (e: Exception) {
                           e.printStackTrace()
                       }
@@ -999,7 +1243,7 @@ jobs:
               @OptIn(ExperimentalGetImage::class)
               private fun processFrame(imageProxy: ImageProxy) {
                   val now = System.currentTimeMillis()
-                  if (now - lastProcessTime < 250) {
+                  if (now - lastProcessTime < 180) {
                       imageProxy.close()
                       return
                   }
@@ -1007,13 +1251,34 @@ jobs:
 
                   val prefs = getSharedPreferences("lookguard_prefs", Context.MODE_PRIVATE)
                   val requiredFrames = prefs.getInt("sensitivity_frames", 2)
+                  val ownerVec = FaceSignatureHelper.decode(prefs.getString("owner_face_vec", null))
 
                   val mediaImage = imageProxy.image
                   if (mediaImage != null) {
                       val image = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
                       faceDetector.process(image)
                           .addOnSuccessListener { faces ->
-                              if (faces.size > 1) {
+                              val bitmap = imageProxyToBitmap(imageProxy)
+                              if (enrollNextFrame && faces.isNotEmpty() && bitmap != null) {
+                                  val vec = FaceSignatureHelper.extractSignature(bitmap, faces[0])
+                                  if (vec != null) {
+                                      prefs.edit().putString("owner_face_vec", FaceSignatureHelper.encode(vec)).apply()
+                                      enrollNextFrame = false
+                                  }
+                              }
+
+                              val hasMultipleFaces = faces.size > 1
+                              val unauthorizedOwner = if (ownerVec != null && faces.isNotEmpty() && bitmap != null) {
+                                  val matched = faces.any { f ->
+                                      val vec = FaceSignatureHelper.extractSignature(bitmap, f)
+                                      FaceSignatureHelper.isOwnerFace(ownerVec, vec)
+                                  }
+                                  !matched
+                              } else {
+                                  false
+                              }
+
+                              if (hasMultipleFaces || unauthorizedOwner) {
                                   suspiciousFrameCount++
                                   if (suspiciousFrameCount >= requiredFrames && !isShieldVisible) {
                                       showShieldOverlay()
@@ -1030,83 +1295,75 @@ jobs:
                   }
               }
 
+              private fun imageProxyToBitmap(imageProxy: ImageProxy): Bitmap? {
+                  return try {
+                      val yBuffer = imageProxy.planes[0].buffer
+                      val uBuffer = imageProxy.planes[1].buffer
+                      val vBuffer = imageProxy.planes[2].buffer
+                      val ySize = yBuffer.remaining()
+                      val uSize = uBuffer.remaining()
+                      val vSize = vBuffer.remaining()
+                      val nv21 = ByteArray(ySize + uSize + vSize)
+                      yBuffer.get(nv21, 0, ySize)
+                      vBuffer.get(nv21, ySize, vSize)
+                      uBuffer.get(nv21, ySize + vSize, uSize)
+                      val yuvImage = YuvImage(nv21, ImageFormat.NV21, imageProxy.width, imageProxy.height, null)
+                      val out = ByteArrayOutputStream()
+                      yuvImage.compressToJpeg(Rect(0, 0, imageProxy.width, imageProxy.height), 75, out)
+                      val bytes = out.toByteArray()
+                      BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                  } catch (_: Exception) {
+                      null
+                  }
+              }
+
               private fun showShieldOverlay() {
                   ContextCompat.getMainExecutor(this).execute {
                       if (isShieldVisible) return@execute
 
-                      val prefs = getSharedPreferences("lookguard_prefs", Context.MODE_PRIVATE)
-                      val correctPin = prefs.getString("pin_code", "1234") ?: "1234"
-
-                      val overlayLayout = LinearLayout(this).apply {
+                      val overlay = LinearLayout(this).apply {
                           orientation = LinearLayout.VERTICAL
                           gravity = Gravity.CENTER
-                          setBackgroundResource(R.drawable.bg_cyber_screen)
+                          setBackgroundResource(R.drawable.bg_gray_lock_screen)
                           setPadding(dp(28), dp(28), dp(28), dp(28))
                       }
 
-                      val shieldImg = ImageView(this).apply {
+                      val icon = ImageView(this).apply {
                           setImageResource(R.drawable.ic_hero_shield)
-                          layoutParams = LinearLayout.LayoutParams(dp(120), dp(120)).apply {
+                          layoutParams = LinearLayout.LayoutParams(dp(110), dp(110)).apply {
                               bottomMargin = dp(16)
                           }
                       }
 
-                      val warningText = TextView(this).apply {
-                          text = "⚠ BEGONA NIGOH ANIQLANDI!"
+                      val title = TextView(this).apply {
+                          text = "BEGONA NIGOH ANIQLANDI"
                           textSize = 20f
-                          setTypeface(null, Typeface.BOLD)
-                          setTextColor(0xFFEF4444.toInt())
-                          gravity = Gravity.CENTER
-                      }
-
-                      val subText = TextView(this).apply {
-                          text = "Maxfiylik uchun ekran bloklandi. Ochish uchun PIN-kodni kiriting:"
-                          textSize = 14f
-                          setTextColor(0xFF94A3B8.toInt())
-                          gravity = Gravity.CENTER
-                          setPadding(0, dp(10), 0, dp(24))
-                      }
-
-                      val pinField = EditText(this).apply {
-                          hint = "PIN-kod"
-                          inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                          setTypeface(null, android.graphics.Typeface.BOLD)
                           setTextColor(0xFFFFFFFF.toInt())
-                          setHintTextColor(0xFF64748B.toInt())
-                          setBackgroundResource(R.drawable.bg_input_box)
                           gravity = Gravity.CENTER
-                          textSize = 20f
-                          setPadding(dp(16), dp(14), dp(16), dp(14))
-                          layoutParams = LinearLayout.LayoutParams(
-                              LinearLayout.LayoutParams.MATCH_PARENT,
-                              LinearLayout.LayoutParams.WRAP_CONTENT
-                          ).apply { bottomMargin = dp(18) }
                       }
 
-                      val unlockBtn = Button(this).apply {
+                      val openUnlockBtn = Button(this).apply {
                           text = "EKRANNI OCHISH"
                           textSize = 15f
-                          setTypeface(null, Typeface.BOLD)
+                          setTypeface(null, android.graphics.Typeface.BOLD)
                           setTextColor(0xFFFFFFFF.toInt())
                           setBackgroundResource(R.drawable.btn_start_gradient)
                           layoutParams = LinearLayout.LayoutParams(
                               LinearLayout.LayoutParams.MATCH_PARENT,
                               dp(52)
-                          )
+                          ).apply { topMargin = dp(20) }
                           setOnClickListener {
-                              if (pinField.text.toString() == correctPin) {
-                                  hideShieldOverlay()
-                              } else {
-                                  pinField.setText("")
-                                  Toast.makeText(this@GuardService, "PIN noto'g'ri!", Toast.LENGTH_SHORT).show()
+                              val i = Intent(this@GuardService, UnlockActivity::class.java).apply {
+                                  addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                               }
+                              startActivity(i)
                           }
                       }
 
-                      overlayLayout.addView(shieldImg)
-                      overlayLayout.addView(warningText)
-                      overlayLayout.addView(subText)
-                      overlayLayout.addView(pinField)
-                      overlayLayout.addView(unlockBtn)
+                      overlay.addView(icon)
+                      overlay.addView(title)
+                      overlay.addView(openUnlockBtn)
 
                       val layoutFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                           WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -1123,8 +1380,8 @@ jobs:
                           PixelFormat.TRANSLUCENT
                       )
 
-                      windowManager.addView(overlayLayout, params)
-                      shieldOverlay = overlayLayout
+                      windowManager.addView(overlay, params)
+                      shieldOverlay = overlay
                       isShieldVisible = true
                   }
               }
@@ -1170,4 +1427,5 @@ jobs:
         with:
           name: LookGuard-Release-AAB
           path: app/build/outputs/bundle/release/app-release.aab
+
 
